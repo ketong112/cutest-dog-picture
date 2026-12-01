@@ -19,11 +19,16 @@ const repoDir = dirname(fileURLToPath(import.meta.url));
 const source = join(repoDir, IMAGE_FILE);
 const bytes = readFileSync(source);
 
-// PNG magic: 89 50 4E 47 0D 0A 1A 0A. Width/height live in the IHDR chunk
-// (bytes 16-23, big-endian uint32 each).
+// PNG magic: 89 50 4E 47 0D 0A 1A 0A. The first chunk must be IHDR
+// (bytes 12-15); width/height live in it (bytes 16-23, big-endian
+// uint32 each). Checking the chunk type keeps a file that merely
+// starts with the PNG magic but has no valid header from passing.
 const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 if (!bytes.subarray(0, 8).equals(pngMagic)) {
   throw new Error(`${IMAGE_FILE} is not a whole PNG`);
+}
+if (bytes.subarray(12, 16).toString("ascii") !== "IHDR") {
+  throw new Error(`${IMAGE_FILE} has no IHDR chunk`);
 }
 const width = bytes.readUInt32BE(16);
 const height = bytes.readUInt32BE(20);
